@@ -1,0 +1,38 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><script>
+async function bgStart(cfg, interp, program, globalName) {
+  window.yt = { config_: cfg };
+  console.log('bg: interp ' + interp.length + ' program ' + program.length);
+  new Function(interp)();
+  console.log('bg: vm ' + typeof window[globalName]);
+  var vm = window[globalName];
+  if (!vm || !vm.a) throw new Error('vm missing');
+  var fns = null;
+  vm.a(program, function (snap) { fns = { snap: snap }; }, true, undefined, function () {}, [[], []]);
+  for (var i = 0; i < 1500 && !fns; i++) await new Promise(function (r) { setTimeout(r, 10); });
+  if (!fns) throw new Error('not started');
+  console.log('bg: started');
+  window.__wpso = [];
+  return await new Promise(function (res) { fns.snap(function (r) { res(r); }, [undefined, undefined, window.__wpso, undefined]); });
+}
+function b64u8(s) {
+  s = s.replace(/-/g, '+').replace(/_/g, '/').replace(/\./g, '=');
+  while (s.length % 4) s += '=';
+  var b = atob(s), u = new Uint8Array(b.length);
+  for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+  return u;
+}
+async function bgSetToken(b64) {
+  var getMinter = window.__wpso && window.__wpso[0];
+  if (!getMinter) throw new Error('no minter');
+  window.__mint = await getMinter(b64u8(b64));
+  if (typeof window.__mint !== 'function') throw new Error('minter is not a function');
+  return 'ok';
+}
+async function bgMint(id) {
+  var r = await window.__mint(new TextEncoder().encode(id));
+  if (!(r instanceof Uint8Array)) throw new Error('mint failed');
+  var s = '';
+  for (var i = 0; i < r.length; i++) s += String.fromCharCode(r[i]);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_');
+}
+</script></head><body></body></html>
