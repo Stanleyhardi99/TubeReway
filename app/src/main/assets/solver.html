@@ -1,0 +1,21 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><script>
+var W = null, seq = 0, cbs = {};
+function call(msg) {
+  return new Promise(function (res, rej) {
+    var id = ++seq; cbs[id] = { res: res, rej: rej }; msg.id = id; W.postMessage(msg);
+  });
+}
+function solverInit(lib, core) {
+  var src = "self.onmessage=function(e){var m=e.data;try{" +
+    "if(m.op==='init'){(0,eval)(m.lib);(0,eval)('var meriyah=lib.meriyah,astring=lib.astring;');(0,eval)(m.core);self.postMessage({id:m.id,ok:true,v:typeof jsc});return;}" +
+    "var req=[{type:'n',challenges:[m.n]}];var o;" +
+    "if(m.player){o=jsc({type:'player',player:m.player,output_preprocessed:true,requests:req});self.__pp=o.preprocessed_player;}" +
+    "else{o=jsc({type:'preprocessed',preprocessed_player:self.__pp,requests:req});}" +
+    "var r=o.responses[0];if(r.type!=='result')throw new Error(r.error);self.postMessage({id:m.id,ok:true,v:r.data[m.n]});" +
+    "}catch(x){self.postMessage({id:m.id,ok:false,v:String((x&&x.stack)||x)});}};";
+  W = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+  W.onmessage = function (e) { var c = cbs[e.data.id]; delete cbs[e.data.id]; if (!c) return; e.data.ok ? c.res(e.data.v) : c.rej(new Error(e.data.v)); };
+  return call({ op: 'init', lib: lib, core: core });
+}
+function solveN(player, n) { return call({ op: 'n', player: player || null, n: n }); }
+</script></head><body></body></html>
